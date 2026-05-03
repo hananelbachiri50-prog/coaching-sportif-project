@@ -1,0 +1,45 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Salle;
+use Illuminate\Database\Seeder;
+
+class SalleSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        Salle::create([
+            'nom' => 'Salle A - Fitness Center',
+            'capacite' => 20,
+            'image' => 'https://images.unsplash.come/photo-15?w=400&h=300&fit=crop',
+        ]);
+
+        Salle::create([
+            'nom' => 'Salle B - Cardio Zone',
+            'capacite' => 15,
+            'image' => 'https://images.unsplash.come/photo-15?w=400&h=300&fit=crop',
+        ]);
+
+        Salle::create([
+            'nom' => 'Salle C - Yoga Studio',
+            'capacite' => 10,
+            'image' => 'https://images.unsplash.come/photo-15?w=400&h=300&fit=crop',
+        ]);
+
+        Salle::create([
+            'nom' => 'Salle Principale - Multi-sport',
+            'capacite' => 30,
+            'image' => 'https://images.unsplash.come/photo-15?w=400&h=300&fit=crop',
+        ]);
+
+        Salle::create([
+            'nom' => 'Salle D - Cross Training',
+            'capacite' => 25,
+            'image' => 'https://www.websitename.com.au/...',
+        ]);
+    }
+}

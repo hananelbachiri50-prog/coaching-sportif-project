@@ -1,0 +1,107 @@
+<?php
+namespace App\Http\Controllers;
+use App\Models\SeanceCollective;
+use App\Models\SeancePersonnel;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+class ReservationController extends Controller
+{
+    /**
+     * Reserve a COLLECTIVE session (Cours Collectif).
+     */
+    public function reserverCollective(SeanceCollective $seanceCollective)
+    {
+        // 1. Check session status
+        if ($seanceCollective->statut !== 'Confirmee') {
+            return response()->json(['error' => 'Cette session nest pas confirmee.'], 400);
+        }
+        // 2. Check date
+        if ($seanceCollective->date_heure <= now()) {
+            return response()->json(['error' => 'Cette session a deja eu lieu.'], 400);
+        }
+        // 3. Check already registered
+        if ($seanceCollective->participants()->where('user_id', Auth::id())->exists()) {
+            return response()->json(['error' => 'Vous etes deja inscrit.'], 400);
+        }
+        // 4. CAPACITY CHECK - THE FIX
+        $maxPlaces = $seanceCollective->capacite ?? $seanceCollective->salle->capacite;
+        $currentParticipants = $seanceCollective->participants()->count();
+        $placesRestantes = $maxPlaces - $currentParticipants;
+        if ($placesRestantes <= 0) {
+            return response()->json(['error' => 'La salle est complete. Aucune place disponible.'], 400);
+        }
+        // 5. Register
+        $seanceCollective->participants()->attach(Auth::id());
+        return response()->json([
+            'success' => true,
+            'message' => 'Reservation confirmee!',
+            'places_restantes' => $placesRestantes - 1
+        ]);
+    }
+    /**
+     * Reserve a PRIVATE session (Cours Personnel).
+     */
+    public function reserverPersonnel(Request $request, $seancePersonnelId)
+    {
+        $seancePersonnel = SeancePersonnel::findOrFail($seancePersonnelId);
+        // 1. Check status
+        if ($seancePersonnel->statut !== 'Confirmee') {
+            return response()->json(['error' => 'Cette session privee nest pas disponible.'], 400);
+        }
+        // 2. Check date
+        if ($seancePersonnel->date_heure <= now()) {
+            return response()->json(['error' => 'Cette session a deja eu lieu.'], 400);
+        }
+        // 3. Check capacity
+        if (!$seancePersonnel->canReserver()) {
+            return response()->json(['error' => 'Aucune place disponible.'], 400);
+        }
+        // 4. Reserve
+        $seancePersonnel->client_ id = Auth::id();
+        $seancePersonnel->reserver();
+        return response()->json([
+            'success' => true,
+            'message' => 'Session privee reservee!',
+            'places_restantes' => $seancePersonnel->places_ restantes
+        ]);
+    }
+    /**
+     * Cancel COLLECTIVE reservation.
+     */
+    public function annulerCollective(SeanceCollective $seanceCollective)
+    {
+        if (!$seanceCollective->participants()->where('user_id', Auth::id())->exists()) {
+            return response()->json(['error' => 'Vous netes pas inscrit.'], 400);
+        }
+        $seanceCollective->participants()->detach(Auth::id());
+        return response()->json(['success' => true, 'message' => 'Reservation annulee!']);
+    }
+    /**
+     * Cancel PRIVATE reservation.
+     */
+    public function annulerPersonnel(SeancePersonnel $seancePersonnel)
+    {
+        if ($seancePersonnel->client_ id !== Auth::id()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $seancePersonnel->annuler();
+        return response()->json(['success' => true, 'message' => 'Session privee annulee!']);
+    }
+    /**
+     * Get available places (for real-time display).
+     */
+    public function getAvailablePlaces($seanceCollectiveId)
+    {
+        $seance = SeanceCollective::findOrFail($seanceCollectiveId);
+        $maxPlaces = $seance->capacite ?? $seance->salle->capacite;
+        $currentParticipants = $seance->participants()->count();
+        $placesRestantes = max(0, $maxPlaces - $currentParticipants);
+        return response()->json([
+            'seance_id' => $seance->id,
+            'places_totales' => $maxPlaces,
+            'places_inscrits' => $currentParticipants,
+            'places_restantes' => $placesRestantes,
+            'est_complet' => $placesRestantes <= 0
+        ]);
+    }
+}

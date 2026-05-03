@@ -1,0 +1,47 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
+class Salle extends Model
+{
+    use HasFactory;
+    protected $fillable = [
+        'nom',
+        'capacite',
+        'image',
+    ];
+    protected $casts = [
+        'capacite' => 'integer',
+    ];
+    protected $appends = ['image_url'];
+    public function getImageUrlAttribute(): ?string
+    {
+        if (empty($this->image)) {
+            return null;
+        }
+        // Handle external URLs (http/https)
+        if (str_starts_with($this->image, 'http://') || str_starts_with($this->image, 'https://')) {
+            return $this->image;
+        }
+        // Check storage disk
+        if (Storage::disk('public')->exists('images/salles/' . basename($this->image))) {
+            return url('storage/framework/views/' . basename($this->image));
+        }
+        // Check public directory
+        $publicPath = public_($this->image);
+        if (file_exists($publicPath)) {
+            return url($this->image);
+        }
+        return null;
+    }
+    public function materials(): HasMany
+    {
+        return $this->hasMany(Material::class);
+    }
+    public function seanceCollectives(): HasMany
+    {
+        return $this->hasMany(SeanceCollective::class);
+    }
+}
